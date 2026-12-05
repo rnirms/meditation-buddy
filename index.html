@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meditation Timer</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="card">
+    <h1>Meditation Timer</h1>
+
+    <div class="presets" role="group" aria-label="Session duration">
+      <button class="preset-btn" data-minutes="1">1m</button>
+      <button class="preset-btn active" data-minutes="5">5m</button>
+      <button class="preset-btn" data-minutes="10">10m</button>
+      <button class="preset-btn" data-minutes="20">20m</button>
+    </div>
+
+    <div class="timer-wrapper">
+      <svg class="progress-ring" width="220" height="220" viewBox="0 0 220 220">
+        <circle class="progress-ring__track" cx="110" cy="110" r="100" />
+        <circle class="progress-ring__fill" cx="110" cy="110" r="100" />
+      </svg>
+      <div>
+        <div class="time-display" id="timeDisplay">05:00</div>
+        <div class="status-text" id="statusText">Ready</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-primary" id="startPauseBtn">Start</button>
+      <button class="btn btn-secondary" id="resetBtn">Reset</button>
+    </div>
+  </main>
+</body>
+</html>
