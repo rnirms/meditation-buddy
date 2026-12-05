@@ -1,16 +1,26 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Meditation Timer</title>
   <link rel="stylesheet" href="style.css" />
+
+  <!--LEARN: [HTML/Performance] 
+  - defer in <head> downloads the script in parallel with HTML parsing
+  - but waits until the DOM is ready before executing 
+  -->
   <script src="app.js" defer></script>
 </head>
+
 <body>
   <main class="card">
     <h1>Meditation Timer</h1>
 
+    <!-- LEARN: [HTML/Accessibility] 
+     - role="group" + aria-label groups related preset buttons for screen readers 
+     -->
     <div class="presets" role="group" aria-label="Session duration">
       <button class="preset-btn" data-minutes="1">1m</button>
       <button class="preset-btn active" data-minutes="5">5m</button>
@@ -19,6 +29,11 @@
     </div>
 
     <div class="timer-wrapper">
+      <!-- LEARN: [HTML/SVG] 
+       - Inline <svg> lives in the DOM so CSS and JS can style/animate it
+       - (Scalable Vector Graphics) is an inline HTML element 
+       - that draws crisp, resolution-independent vector shapes using math rather than pixels. 
+        -->
       <svg class="progress-ring" width="220" height="220" viewBox="0 0 220 220">
         <circle class="progress-ring__track" cx="110" cy="110" r="100" />
         <circle class="progress-ring__fill" cx="110" cy="110" r="100" />
@@ -35,4 +50,5 @@
     </div>
   </main>
 </body>
+
 </html>
