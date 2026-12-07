@@ -1,3 +1,18 @@
+/* LEARN: CSS rule format
+- selector { property: value; }
+- selector targets an element in the DOM
+- property is a style attribute to apply to the element
+- value is the style to apply to the property
+- multiple properties can be applied to a selector, separated by semicolons
+- multiple selectors can be targeted by a rule, separated by commas
+*/
+
+/* LEARN: [CSS/Variables] 
+- a reusable value defined once and referenced throughout the stylesheet
+- like a variable in programming
+- cascaded with the DOM tree, so child elements inherit the value from their parent
+- :root targets the top-level <html> element 
+*/
 :root {
   --bg: #f6f5f0;
   --surface: #ffffff;
@@ -8,19 +23,38 @@
   --ring-track: #e4e2da;
 }
 
+/* LEARN: [CSS/Reset] 
+ - Clears browser default margins/padding  
+ - switches to border-box sizing so width/height 
+ include padding and borders 
+ - * targets all elements in the DOM
+ */
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
+/* LEARN: selector is the <body> element in the DOM */
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background-color: var(--bg);
+  
+  /* LEARN: [CSS/Variables] referencing a variable with var(--variable-name) */
+  background-color: var(--bg); 
   color: var(--text);
+
+  /* LEARN: [CSS/Viewport] 100vh = 100% of the viewport height */
   min-height: 100vh;
+
+  /* LEARN: [CSS/Grid]
+  - display: grid creates a grid layout for the body element
+  - place-items: center centers the child element (the card) in the grid */
   display: grid;
   place-items: center;
+  
+  /* LEARN: [CSS/Spacing] 1rem = 16px, 1.5rem = 24px 
+     rem stands for "root em" which is based on the font size of the root element 
+  */
   padding: 1.5rem;
 }
 
@@ -30,26 +64,51 @@ body {
   max-width: 380px;
   padding: 2.25rem 2rem;
   border-radius: 24px;
+
+  /* LEARN: [CSS/Box Model] box-shadow creates a 
+  shadow effect around the element */
   box-shadow: 0 10px 30px rgba(44, 48, 46, 0.06);
   text-align: center;
 }
 
+
 h1 {
   font-size: 1.1rem;
+
+  /* LEARN: [CSS/Typography]
+  - font-weight: 500 is medium weight
+  - letter-spacing: 0.04em adds space between letters
+  - text-transform: uppercase makes all letters uppercase
+  */
   font-weight: 500;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+
+  /* LEARN: color vs font-color: color applies to 
+  the text color of the element */
   color: var(--muted);
   margin-bottom: 1.75rem;
 }
 
 /* Preset duration buttons */
 .presets {
+  /* LEARN: [CSS/Flexbox]
+  - display: flex creates a flex container for the child elements
+  - justify-content: center centers the child elements horizontally
+  - gap: 0.5rem adds space between the child elements
+  - margin-bottom: 2rem adds space below the presets container
+  - this is different from display: grid, which creates a grid layout for the child elements
+  - flexbox is a one-dimensional layout model, while grid is a two-dimensional layout model
+  */
   display: flex;
   justify-content: center;
   gap: 0.5rem;
   margin-bottom: 2rem;
 }
+
+/* LEARN: [CSS/Layout] 
+use display: grid + place-items: center for 2D centering; 
+use display: flex + gap for 1D rows of content-sized items like buttons */
 
 .preset-btn {
   background: transparent;
@@ -58,10 +117,22 @@ h1 {
   padding: 0.45rem 0.85rem;
   border-radius: 999px;
   font-size: 0.9rem;
+  /* LEARN: [CSS/Transitions]
+  - transition: all 0.2s ease applies a smooth transition effect to all properties
+  - when the user hovers over the button, the border color and text color will change
+  - the transition will take 0.2 seconds and will ease in and out
+  */
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
+/* LEARN: [CSS/Pseudo-classes] 
+Dynamic pseudo-classes (:hover, :active, :focus) 
+react live to user interaction without JavaScript event listeners 
+- :hover applies when the pointer rests over the button;
+- :active applies during the moment it is clicked/pressed
+- :focus applies when the button is focused (e.g. via keyboard navigation)
+*/
 .preset-btn:hover {
   border-color: var(--accent);
   color: var(--text);
@@ -75,6 +146,13 @@ h1 {
 
 /* SVG Circular Progress Ring */
 .timer-wrapper {
+  /* LEARN: [CSS/Layout]
+  - position: relative allows the child elements to be positioned absolutely within this container
+  - width and height set the size of the container
+  - margin: 0 auto centers the container horizontally
+  - display: grid + place-items: center centers the child elements 
+  (the SVG and the time display) within the container
+  */
   position: relative;
   width: 220px;
   height: 220px;
@@ -84,11 +162,25 @@ h1 {
 }
 
 .progress-ring {
+  /* LEARN: [CSS/Layout]
+  - position: absolute allows the SVG to be positioned absolutely within the timer-wrapper
+  - inset: 0 sets the top, right, bottom, and left properties to 0, making the SVG fill the entire container
+  - transform: rotate(-90deg) rotates the SVG so that the progress starts from the top (12 o'clock position)
+  */
   position: absolute;
   inset: 0;
   transform: rotate(-90deg); /* Start progress from 12 o'clock */
 }
 
+/* LEARN: [CSS/SVG]
+- fill: none removes the fill color of the circle
+- stroke: var(--ring-track) sets the stroke color of the circle to the ring track
+- stroke-width: 6 sets the width of the stroke to 6 pixels
+- stroke-linecap: round makes the ends of the stroke rounded
+- transition: stroke-dashoffset 0.25s linear animates the stroke-dashoffset property 
+over 0.25 seconds with a linear timing function  
+
+*/ 
 .progress-ring__track {
   fill: none;
   stroke: var(--ring-track);
