@@ -316,7 +316,8 @@ over 0.25 seconds with a linear timing function
   display: flex;
   justify-content: center;
   gap: 0.5rem;
-  margin-top: 0.65rem;
+  margin-top: 0.85rem;
+  margin-bottom: 1.5rem;
 }
 
 .week-dot {
