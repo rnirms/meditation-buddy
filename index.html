@@ -17,6 +17,15 @@
 <body>
   <main class="card">
     <h1>Meditation Timer</h1>
+    
+    <!-- LEARN: [HTML/Accessibility] aria-live="polite" announces streak updates without interrupting the chime -->
+    <div class="streak-badge" aria-live="polite">
+      <span class="streak-badge__icon" aria-hidden="true">🔥</span>
+      <span id="streak-count">0</span> day streak
+    </div>
+
+    <!-- LEARN: [HTML/Accessibility] role="list" gives screen readers structure for the 7-day dot strip -->
+    <div id="week-dots" class="week-dots" role="list" aria-label="Last 7 days completion"></div>
 
     <!-- LEARN: [HTML/Accessibility] 
      - role="group" + aria-label groups related preset buttons for screen readers 
@@ -67,6 +76,7 @@
     </form>
 
     <section id="group-streaks" class="comparison" aria-label="Group streaks"></section>
+
   </main>
 </body>
 

@@ -1,7 +1,8 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
 
 // --- Storage & Date Helpers ---
-const STORAGE_KEY = 'meditation_completed_dates';
+const STORAGE_PREFIX = 'meditation_completed_dates';
+const GUEST_DATES_KEY = `${STORAGE_PREFIX}_guest`;
 const ACTIVE_MEMBER_KEY = 'meditation_active_member_key';
 
 // LEARN: [JS/Dates] Build YYYY-MM-DD from local Date getters instead of toISOString() so late-night sessions stay on the local calendar day
@@ -12,22 +13,45 @@ function getLocalDateKey(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-function loadCompletedDates() {
+function getActiveMemberKey() {
+  return localStorage.getItem(ACTIVE_MEMBER_KEY) || '';
+}
+
+function setActiveMemberKey(key) {
+  localStorage.setItem(ACTIVE_MEMBER_KEY, key);
+}
+
+// LEARN: [JS/State] Namespace localStorage keys by profile ID so switching members on one browser never mixes their completed dates
+function getDatesStorageKey(profileKey = getActiveMemberKey()) {
+  return profileKey ? `${STORAGE_PREFIX}_${profileKey}` : GUEST_DATES_KEY;
+}
+
+function loadDatesForProfile(profileKey = getActiveMemberKey()) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(getDatesStorageKey(profileKey));
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
   }
 }
 
-function saveCompletedSession() {
+function saveCompletedSessionForProfile(profileKey = getActiveMemberKey()) {
   const todayKey = getLocalDateKey();
-  const dates = new Set(loadCompletedDates());
+  const dates = new Set(loadDatesForProfile(profileKey));
   dates.add(todayKey);
   const sorted = [...dates].sort();
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(sorted));
+  localStorage.setItem(getDatesStorageKey(profileKey), JSON.stringify(sorted));
   return sorted;
+}
+
+function mergeDates(...dateLists) {
+  const merged = new Set();
+  dateLists.forEach((list) => {
+    if (Array.isArray(list)) {
+      list.forEach((d) => merged.add(d));
+    }
+  });
+  return [...merged].sort();
 }
 
 function calculateStreak(datesArray) {
@@ -52,7 +76,7 @@ function calculateStreak(datesArray) {
   return streak;
 }
 
-// --- Supabase Configuration & State ---
+// --- Supabase Configuration & DOM References ---
 const SUPABASE_URL = 'https://chqktsvsraqeosyktehu.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable__a_ssE3RGKfFK8w8GJHadg_9zdJjkVq';
 const GROUP_PREFIX = 'circle-meditate-';
@@ -65,6 +89,7 @@ const joinFormEl = document.getElementById('join-member-form');
 const newMemberNameEl = document.getElementById('new-member-name');
 const groupStreaksEl = document.getElementById('group-streaks');
 const streakCountEl = document.getElementById('streak-count');
+const weekDotsEl = document.getElementById('week-dots');
 
 let groupProfiles = [];
 
@@ -78,35 +103,64 @@ function slugifyName(name) {
   );
 }
 
-function getActiveMemberKey() {
-  return localStorage.getItem(ACTIVE_MEMBER_KEY) || '';
+function getEffectiveDatesForActiveMember() {
+  const activeKey = getActiveMemberKey();
+  if (!activeKey) {
+    return loadDatesForProfile('');
+  }
+
+  const activeProfile = groupProfiles.find((p) => p.profile_key === activeKey);
+  return mergeDates(activeProfile?.completed_dates ?? [], loadDatesForProfile(activeKey));
 }
 
-function setActiveMemberKey(key) {
-  localStorage.setItem(ACTIVE_MEMBER_KEY, key);
-}
+// LEARN: [JS/Dates] Offset from today by -6..0 days so month and year boundaries roll over accurately in local time
+function renderWeekDots(datesArray = getEffectiveDatesForActiveMember()) {
+  if (!weekDotsEl) return;
 
-function mergeDates(...dateLists) {
-  const merged = new Set();
-  dateLists.forEach((list) => {
-    if (Array.isArray(list)) {
-      list.forEach((d) => merged.add(d));
-    }
-  });
-  return [...merged].sort();
+  const completedSet = new Set(datesArray);
+  const today = new Date();
+  const todayKey = getLocalDateKey(today);
+  weekDotsEl.innerHTML = '';
+
+  for (let offset = -6; offset <= 0; offset++) {
+    const dayDate = new Date(today);
+    dayDate.setDate(today.getDate() + offset);
+
+    const dateKey = getLocalDateKey(dayDate);
+    const isDone = completedSet.has(dateKey);
+    const isToday = dateKey === todayKey;
+    const weekdayShort = dayDate.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 2);
+
+    const item = document.createElement('div');
+    item.className = [
+      'week-dot',
+      isDone ? 'week-dot--done' : '',
+      isToday ? 'week-dot--today' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    item.setAttribute('role', 'listitem');
+    item.title = `${dateKey}${isDone ? ' — Completed' : ''}`;
+
+    const circle = document.createElement('span');
+    circle.className = 'week-dot__circle';
+    circle.setAttribute('aria-hidden', 'true');
+
+    const label = document.createElement('span');
+    label.className = 'week-dot__label';
+    label.textContent = isToday ? 'Today' : weekdayShort;
+
+    item.append(circle, label);
+    weekDotsEl.append(item);
+  }
 }
 
 function renderPersonalStreak() {
-  if (!streakCountEl) return;
-  const activeKey = getActiveMemberKey();
-  const activeProfile = groupProfiles.find((p) => p.profile_key === activeKey);
-
-  // Use active member's cloud dates when selected, otherwise local device dates
-  const dates = activeProfile?.completed_dates?.length
-    ? mergeDates(loadCompletedDates(), activeProfile.completed_dates)
-    : loadCompletedDates();
-
-  streakCountEl.textContent = calculateStreak(dates);
+  const dates = getEffectiveDatesForActiveMember();
+  if (streakCountEl) {
+    streakCountEl.textContent = calculateStreak(dates);
+  }
+  renderWeekDots(dates);
 }
 
 // LEARN: [JS/Supabase] Filtering by profile_key prefix scopes queries to this family circle
@@ -167,7 +221,11 @@ function renderGroupStreaks() {
   groupStreaksEl.innerHTML = '';
 
   groupProfiles.forEach((profile) => {
-    const streak = calculateStreak(profile.completed_dates ?? []);
+    const dates =
+      profile.profile_key === activeKey
+        ? getEffectiveDatesForActiveMember()
+        : (profile.completed_dates ?? []);
+    const streak = calculateStreak(dates);
     const isActive = profile.profile_key === activeKey;
 
     const card = document.createElement('div');
@@ -189,8 +247,8 @@ function renderGroupStreaks() {
 }
 
 async function onSessionCompleted() {
-  const localDates = saveCompletedSession();
   const activeKey = getActiveMemberKey();
+  const localDates = saveCompletedSessionForProfile(activeKey);
 
   if (!activeKey) {
     renderPersonalStreak();
@@ -199,10 +257,11 @@ async function onSessionCompleted() {
 
   const currentProfile = groupProfiles.find((p) => p.profile_key === activeKey);
   const displayName = currentProfile?.display_name || 'Member';
-  const combinedDates = mergeDates(currentProfile?.completed_dates, localDates);
+  const combinedDates = mergeDates(currentProfile?.completed_dates ?? [], localDates);
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(combinedDates));
+  localStorage.setItem(getDatesStorageKey(activeKey), JSON.stringify(combinedDates));
   renderPersonalStreak();
+  renderGroupStreaks();
 
   await upsertProfile(activeKey, displayName, combinedDates);
   await loadGroupProfiles();
@@ -231,18 +290,21 @@ joinFormEl?.addEventListener('submit', async (event) => {
 
   const profileKey = `${GROUP_PREFIX}${slugifyName(displayName)}`;
   const existingProfile = groupProfiles.find((p) => p.profile_key === profileKey);
-  const mergedDates = mergeDates(existingProfile?.completed_dates, loadCompletedDates());
+  const memberDates = mergeDates(
+    existingProfile?.completed_dates ?? [],
+    loadDatesForProfile(profileKey)
+  );
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedDates));
+  localStorage.setItem(getDatesStorageKey(profileKey), JSON.stringify(memberDates));
   setActiveMemberKey(profileKey);
-  await upsertProfile(profileKey, displayName, mergedDates);
+  await upsertProfile(profileKey, displayName, memberDates);
 
   newMemberNameEl.value = '';
   joinFormEl.hidden = true;
   await loadGroupProfiles();
 });
 
-// Subscribe to live changes so family members see updates without manual refresh
+// Subscribe to live changes so family members see updates without refreshing
 supabase
   .channel('streak-profiles-live')
   .on(

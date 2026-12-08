@@ -310,3 +310,39 @@ over 0.25 seconds with a linear timing function
   font-size: 1.2rem;
   color: var(--accent);
 }
+
+/* LEARN: [CSS/Flexbox] flex-direction: column aligns each day's label directly above its status dot */
+.week-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+
+.week-dot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.week-dot__circle {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--ring-track);
+  background: transparent;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.week-dot--done .week-dot__circle {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.week-dot--today .week-dot__label {
+  font-weight: 600;
+  color: var(--text);
+}
