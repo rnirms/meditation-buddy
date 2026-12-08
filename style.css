@@ -247,3 +247,66 @@ over 0.25 seconds with a linear timing function
 .btn-secondary:hover {
   background: #d8d5cc;
 }
+
+/* LEARN: [CSS/Layout] flex-wrap: wrap lets controls stack cleanly on narrow screens without horizontal overflow */
+.member-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.member-bar__label {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.member-bar__select,
+.join-form__input {
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--ring-track);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.join-form {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+/* LEARN: [CSS/Grid] auto-fit with minmax(96px, 1fr) scales smoothly from 1 person up to a larger group */
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 0.65rem;
+  margin-top: 1.25rem;
+}
+
+.comparison__card {
+  padding: 0.7rem 0.5rem;
+  border: 1px solid var(--ring-track);
+  border-radius: 0.75rem;
+  text-align: center;
+}
+
+.comparison__card--active {
+  border-color: var(--accent);
+}
+
+.comparison__label {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.comparison__value {
+  font-size: 1.2rem;
+  color: var(--accent);
+}

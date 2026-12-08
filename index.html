@@ -11,7 +11,7 @@
   - defer in <head> downloads the script in parallel with HTML parsing
   - but waits until the DOM is ready before executing 
   -->
-  <script src="app.js" defer></script>
+  <script type="module" src="app.js" defer></script>
 </head>
 
 <body>
@@ -48,6 +48,25 @@
       <button class="btn btn-primary" id="startPauseBtn">Start</button>
       <button class="btn btn-secondary" id="resetBtn">Reset</button>
     </div>
+
+    <!-- LEARN: [HTML/Forms] 
+     Associating a <label> with <select> via for/id improves accessibility 
+      and click target size -->
+    <div class="member-bar">
+      <label for="member-select" class="member-bar__label">Meditating as</label>
+      <select id="member-select" class="member-bar__select">
+        <option value="">Select or add member…</option>
+      </select>
+      <button type="button" id="toggle-join-btn" class="preset-btn">+ Join</button>
+    </div>
+
+    <form id="join-member-form" class="join-form" hidden>
+      <input type="text" id="new-member-name" class="join-form__input" placeholder="Your name (e.g., Sister)"
+        maxlength="24" required />
+      <button type="submit" class="preset-btn active">Save</button>
+    </form>
+
+    <section id="group-streaks" class="comparison" aria-label="Group streaks"></section>
   </main>
 </body>
 

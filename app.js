@@ -1,9 +1,266 @@
-// --- DOM References ---
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+
+// --- Storage & Date Helpers ---
+const STORAGE_KEY = 'meditation_completed_dates';
+const ACTIVE_MEMBER_KEY = 'meditation_active_member_key';
+
+// LEARN: [JS/Dates] Build YYYY-MM-DD from local Date getters instead of toISOString() so late-night sessions stay on the local calendar day
+function getLocalDateKey(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function loadCompletedDates() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCompletedSession() {
+  const todayKey = getLocalDateKey();
+  const dates = new Set(loadCompletedDates());
+  dates.add(todayKey);
+  const sorted = [...dates].sort();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(sorted));
+  return sorted;
+}
+
+function calculateStreak(datesArray) {
+  if (!Array.isArray(datesArray) || datesArray.length === 0) return 0;
+
+  const completedSet = new Set(datesArray);
+  const cursor = new Date();
+  const todayKey = getLocalDateKey(cursor);
+
+  if (!completedSet.has(todayKey)) {
+    cursor.setDate(cursor.getDate() - 1);
+    if (!completedSet.has(getLocalDateKey(cursor))) {
+      return 0;
+    }
+  }
+
+  let streak = 0;
+  while (completedSet.has(getLocalDateKey(cursor))) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+// --- Supabase Configuration & State ---
+const SUPABASE_URL = 'https://chqktsvsraqeosyktehu.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable__a_ssE3RGKfFK8w8GJHadg_9zdJjkVq';
+const GROUP_PREFIX = 'circle-meditate-';
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+const memberSelectEl = document.getElementById('member-select');
+const toggleJoinBtn = document.getElementById('toggle-join-btn');
+const joinFormEl = document.getElementById('join-member-form');
+const newMemberNameEl = document.getElementById('new-member-name');
+const groupStreaksEl = document.getElementById('group-streaks');
+const streakCountEl = document.getElementById('streak-count');
+
+let groupProfiles = [];
+
+function slugifyName(name) {
+  return (
+    name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'member'
+  );
+}
+
+function getActiveMemberKey() {
+  return localStorage.getItem(ACTIVE_MEMBER_KEY) || '';
+}
+
+function setActiveMemberKey(key) {
+  localStorage.setItem(ACTIVE_MEMBER_KEY, key);
+}
+
+function mergeDates(...dateLists) {
+  const merged = new Set();
+  dateLists.forEach((list) => {
+    if (Array.isArray(list)) {
+      list.forEach((d) => merged.add(d));
+    }
+  });
+  return [...merged].sort();
+}
+
+function renderPersonalStreak() {
+  if (!streakCountEl) return;
+  const activeKey = getActiveMemberKey();
+  const activeProfile = groupProfiles.find((p) => p.profile_key === activeKey);
+
+  // Use active member's cloud dates when selected, otherwise local device dates
+  const dates = activeProfile?.completed_dates?.length
+    ? mergeDates(loadCompletedDates(), activeProfile.completed_dates)
+    : loadCompletedDates();
+
+  streakCountEl.textContent = calculateStreak(dates);
+}
+
+// LEARN: [JS/Supabase] Filtering by profile_key prefix scopes queries to this family circle
+async function loadGroupProfiles() {
+  const { data, error } = await supabase
+    .from('streak_profiles')
+    .select('profile_key, display_name, completed_dates, updated_at')
+    .like('profile_key', `${GROUP_PREFIX}%`)
+    .order('display_name', { ascending: true });
+
+  if (error) {
+    console.warn('Error loading group profiles:', error.message);
+    renderPersonalStreak();
+    return;
+  }
+
+  groupProfiles = data ?? [];
+  renderMemberSelect();
+  renderGroupStreaks();
+  renderPersonalStreak();
+}
+
+async function upsertProfile(profileKey, displayName, datesArray) {
+  const { error } = await supabase
+    .from('streak_profiles')
+    .upsert(
+      {
+        profile_key: profileKey,
+        display_name: displayName,
+        completed_dates: datesArray,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'profile_key' }
+    );
+
+  if (error) {
+    console.warn('Error saving profile to Supabase:', error.message);
+  }
+}
+
+function renderMemberSelect() {
+  if (!memberSelectEl) return;
+  const activeKey = getActiveMemberKey();
+  memberSelectEl.innerHTML = '<option value="">Select or add member…</option>';
+
+  groupProfiles.forEach((profile) => {
+    const option = document.createElement('option');
+    option.value = profile.profile_key;
+    option.textContent = profile.display_name;
+    option.selected = profile.profile_key === activeKey;
+    memberSelectEl.append(option);
+  });
+}
+
+function renderGroupStreaks() {
+  if (!groupStreaksEl) return;
+  const activeKey = getActiveMemberKey();
+  groupStreaksEl.innerHTML = '';
+
+  groupProfiles.forEach((profile) => {
+    const streak = calculateStreak(profile.completed_dates ?? []);
+    const isActive = profile.profile_key === activeKey;
+
+    const card = document.createElement('div');
+    card.className = isActive
+      ? 'comparison__card comparison__card--active'
+      : 'comparison__card';
+
+    const label = document.createElement('span');
+    label.className = 'comparison__label';
+    label.textContent = isActive ? `${profile.display_name} (You)` : profile.display_name;
+
+    const value = document.createElement('strong');
+    value.className = 'comparison__value';
+    value.textContent = `${streak}d`;
+
+    card.append(label, value);
+    groupStreaksEl.append(card);
+  });
+}
+
+async function onSessionCompleted() {
+  const localDates = saveCompletedSession();
+  const activeKey = getActiveMemberKey();
+
+  if (!activeKey) {
+    renderPersonalStreak();
+    return;
+  }
+
+  const currentProfile = groupProfiles.find((p) => p.profile_key === activeKey);
+  const displayName = currentProfile?.display_name || 'Member';
+  const combinedDates = mergeDates(currentProfile?.completed_dates, localDates);
+
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(combinedDates));
+  renderPersonalStreak();
+
+  await upsertProfile(activeKey, displayName, combinedDates);
+  await loadGroupProfiles();
+}
+
+memberSelectEl?.addEventListener('change', () => {
+  setActiveMemberKey(memberSelectEl.value);
+  renderGroupStreaks();
+  renderPersonalStreak();
+});
+
+toggleJoinBtn?.addEventListener('click', () => {
+  if (!joinFormEl || !newMemberNameEl) return;
+  joinFormEl.hidden = !joinFormEl.hidden;
+  if (!joinFormEl.hidden) {
+    newMemberNameEl.focus();
+  }
+});
+
+joinFormEl?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!newMemberNameEl) return;
+
+  const displayName = newMemberNameEl.value.trim();
+  if (!displayName) return;
+
+  const profileKey = `${GROUP_PREFIX}${slugifyName(displayName)}`;
+  const existingProfile = groupProfiles.find((p) => p.profile_key === profileKey);
+  const mergedDates = mergeDates(existingProfile?.completed_dates, loadCompletedDates());
+
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedDates));
+  setActiveMemberKey(profileKey);
+  await upsertProfile(profileKey, displayName, mergedDates);
+
+  newMemberNameEl.value = '';
+  joinFormEl.hidden = true;
+  await loadGroupProfiles();
+});
+
+// Subscribe to live changes so family members see updates without manual refresh
+supabase
+  .channel('streak-profiles-live')
+  .on(
+    'postgres_changes',
+    { event: '*', schema: 'public', table: 'streak_profiles' },
+    () => {
+      loadGroupProfiles();
+    }
+  )
+  .subscribe();
+
+// --- Timer DOM References ---
 const timeDisplay = document.getElementById('timeDisplay');
 const statusText = document.getElementById('statusText');
 const startPauseBtn = document.getElementById('startPauseBtn');
 const resetBtn = document.getElementById('resetBtn');
-const presetButtons = document.querySelectorAll('.preset-btn');
+// LEARN: [JS/DOM] Scope preset buttons to [data-minutes] so + Join / Save buttons sharing .preset-btn never reset duration to NaN
+const presetButtons = document.querySelectorAll('.preset-btn[data-minutes]');
 const progressCircle = document.querySelector('.progress-ring__fill');
 
 // --- SVG Ring Geometry ---
@@ -23,7 +280,6 @@ let isRunning = false;
 let audioCtx = null;
 
 function playChime() {
-  // Lazy-initialize AudioContext on user gesture to satisfy browser autoplay rules
   if (!audioCtx) {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   }
@@ -57,10 +313,13 @@ function playChime() {
   });
 }
 
-// --- Rendering ---
+// --- Timer Rendering ---
 function formatTime(totalSeconds) {
-  const mins = Math.floor(totalSeconds / 60);
-  const secs = totalSeconds % 60;
+  const safeSeconds = Number.isFinite(totalSeconds) && totalSeconds > 0
+    ? Math.floor(totalSeconds)
+    : 0;
+  const mins = Math.floor(safeSeconds / 60);
+  const secs = safeSeconds % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
@@ -125,10 +384,10 @@ function completeSession() {
   startPauseBtn.textContent = 'Start';
   statusText.textContent = 'Session complete';
 
-  // Step 2 hook: logCompletedSession(selectedDurationSec)
+  onSessionCompleted();
 }
 
-// --- Event Listeners ---
+// --- Timer Event Listeners ---
 startPauseBtn.addEventListener('click', () => {
   isRunning ? pauseTimer() : startTimer();
 });
@@ -137,13 +396,18 @@ resetBtn.addEventListener('click', resetTimer);
 
 presetButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
+    const minutes = Number(btn.dataset.minutes);
+    if (!Number.isFinite(minutes) || minutes <= 0) return;
+
     presetButtons.forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
 
-    selectedDurationSec = Number(btn.dataset.minutes) * 60;
+    selectedDurationSec = minutes * 60;
     resetTimer();
   });
 });
 
-// Initial render
+// --- Initial Render ---
 updateUI();
+renderPersonalStreak();
+loadGroupProfiles();
